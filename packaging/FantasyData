@@ -1,0 +1,42 @@
+#!/bin/bash
+# Fantasy Data launcher: starts the local engine if needed, then opens the window.
+RES="$(cd "$(dirname "$0")/../Resources" && pwd)"
+PY=/usr/bin/python3
+PORT=47615
+URL="http://127.0.0.1:$PORT/"
+LOGDIR="$HOME/Library/Logs"
+mkdir -p "$LOGDIR"
+
+alert() {
+  osascript -e "display alert \"Fantasy Data\" message \"$1\"" >/dev/null 2>&1
+}
+up() { curl -fs -m 2 "${URL}api/ping" >/dev/null 2>&1; }
+
+if ! "$PY" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' >/dev/null 2>&1; then
+  alert "Fantasy Data needs Apple's Command Line Tools, which include Python 3. Open Terminal, run: xcode-select --install   Then open Fantasy Data again."
+  exit 1
+fi
+
+WANT="1.0"
+if up && ! curl -fs -m 2 "${URL}api/ping" 2>/dev/null | grep -q "\"version\": \"$WANT\""; then
+  # An older engine is still running from before the update: replace it.
+  curl -fs -m 2 -X POST -H "X-FD: 1" "${URL}api/quit" >/dev/null 2>&1
+  pkill -f "Fantasy Data.app/Contents/Resources/engine/server.py" >/dev/null 2>&1
+  for _ in $(seq 1 20); do up || break; sleep 0.25; done
+fi
+
+if ! up; then
+  nohup "$PY" "$RES/engine/server.py" --serve --port "$PORT" >>"$LOGDIR/FantasyData.log" 2>&1 &
+  for _ in $(seq 1 40); do up && break; sleep 0.25; done
+fi
+if ! up; then
+  alert "Fantasy Data could not start. Details are in ~/Library/Logs/FantasyData.log"
+  exit 1
+fi
+
+CHROME="/Applications/Google Chrome.app"
+if [ -d "$CHROME" ]; then
+  open -na "$CHROME" --args --app="$URL" --window-size=1100,860
+else
+  open "$URL"
+fi

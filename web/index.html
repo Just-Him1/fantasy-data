@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fantasy Data</title>
+<style>
+  :root {
+    --bg: #060a09; --panel: rgba(255,255,255,.045); --fg: #eef5f0; --muted: #8fa89b; --line: rgba(255,255,255,.09);
+    --accent: #b6ff3c; --accent2: #19e6a0; --gold: #ffc940; --ok: #3ddc84; --bad: #ff5d6c; --warn: #ffb020;
+    --chip: rgba(255,255,255,.07); --on-accent: #07100a;
+    --disp: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; }
+  body { margin: 0; color: var(--fg); min-height: 100vh;
+         font: 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+         background:
+           radial-gradient(900px 500px at 85% -10%, rgba(25,230,160,.16), transparent 60%),
+           radial-gradient(700px 500px at -10% 10%, rgba(182,255,60,.10), transparent 60%),
+           repeating-linear-gradient(90deg, rgba(255,255,255,.018) 0 60px, transparent 60px 120px),
+           var(--bg);
+         background-attachment: fixed; }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 22px 20px 70px; }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(182,255,60,.5); } 50% { box-shadow: 0 0 0 7px rgba(182,255,60,0); } }
+  @keyframes sheen { to { background-position: 200% 0; } }
+  .tabpane > * { animation: rise .5s cubic-bezier(.2,.8,.2,1) both; }
+  .tabpane > *:nth-child(2) { animation-delay: .06s; } .tabpane > *:nth-child(3) { animation-delay: .12s; }
+  .tabpane > *:nth-child(4) { animation-delay: .18s; } .tabpane > *:nth-child(5) { animation-delay: .24s; }
+  .tabpane > *:nth-child(n+6) { animation-delay: .3s; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo { width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; font-size: 24px; cursor: pointer; border: 0; padding: 0;
+          background: linear-gradient(135deg, var(--accent), var(--accent2)); box-shadow: 0 6px 22px rgba(25,230,160,.35); transition: transform .2s; }
+  .logo:hover { transform: rotate(-12deg) scale(1.08); }
+  h1 { font: 800 25px/1.1 var(--disp); margin: 0; letter-spacing: -0.02em; }
+  h1 em { font-style: normal; background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .live { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 7px; animation: pulse 2s infinite; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--chip); color: var(--fg);
+           padding: 8px 15px; border-radius: 10px; cursor: pointer; transition: all .15s; }
+  button:hover { border-color: var(--accent); transform: translateY(-1px); }
+  button.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); border: 0; color: var(--on-accent); font-weight: 700; box-shadow: 0 4px 16px rgba(25,230,160,.25); }
+  button.primary:hover { filter: brightness(1.08); }
+  button.danger { color: var(--bad); }
+  button:disabled { opacity: .5; cursor: default; transform: none; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  nav { display: flex; gap: 6px; margin: 0 0 20px; flex-wrap: wrap; padding: 5px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); }
+  nav button { border: none; background: none; padding: 8px 13px; color: var(--muted); border-radius: 10px; transform: none; font-weight: 500; }
+  nav button:hover { color: var(--fg); }
+  nav button.on { background: linear-gradient(135deg, rgba(182,255,60,.2), rgba(25,230,160,.16)); color: var(--accent); font-weight: 700; box-shadow: inset 0 0 0 1px rgba(182,255,60,.35); }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; margin-bottom: 14px;
+          backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .card h2 { font: 700 13px var(--disp); margin: 0 0 12px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .kpis .kpi { margin: 0; position: relative; overflow: hidden; }
+  .kpis .kpi::after { content: ""; position: absolute; right: -20px; top: -20px; width: 80px; height: 80px; border-radius: 50%; background: radial-gradient(circle, rgba(182,255,60,.18), transparent 70%); }
+  .kpi .l { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .07em; }
+  .kpi .v { font: 800 34px/1.15 var(--disp); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .lede { font: 600 18px/1.4 var(--disp); margin: 0 0 14px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tbody tr:hover td { background: rgba(255,255,255,.03); }
+  tr:last-child td { border-bottom: none; }
+  .wide { overflow-x: auto; }
+  .num { text-align: right; white-space: nowrap; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--chip); color: var(--muted); margin-left: 6px; }
+  .tag.bad { background: rgba(255,93,108,.12); color: var(--bad); }
+  .tag.warn { background: rgba(255,176,32,.12); color: var(--warn); }
+  .tag.lock { background: rgba(61,220,132,.12); color: var(--ok); }
+  .pos { display: inline-block; min-width: 38px; text-align: center; font: 800 10.5px var(--disp); letter-spacing: .04em; padding: 2px 6px; margin-right: 8px; border-radius: 6px; color: #07100a; vertical-align: 1px; }
+  .pos.QB { background: #ff7a8a; } .pos.RB { background: #4fe3a0; } .pos.WR { background: #62b4ff; }
+  .pos.TE { background: #ffb257; } .pos.K { background: #c79bff; } .pos.DST { background: #d9c27a; }
+  .team { color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .gain { color: var(--accent); font-weight: 800; font-family: var(--disp); text-shadow: 0 0 14px rgba(182,255,60,.45); white-space: nowrap; }
+  .muted { color: var(--muted); }
+  .banner { border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; font-size: 14px; }
+  .banner.err { border: 1px solid var(--bad); color: var(--bad); background: rgba(255,93,108,.07); }
+  .banner.demo { border: 1px dashed var(--warn); color: var(--warn); background: rgba(255,176,32,.06); }
+  ul.plain { margin: 0; padding-left: 0; list-style: none; }
+  ul.plain li { padding: 7px 0 7px 22px; position: relative; border-bottom: 1px solid var(--line); }
+  ul.plain li:last-child { border-bottom: none; }
+  ul.plain li::before { content: "▸"; position: absolute; left: 2px; color: var(--accent); }
+  .move { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding: 11px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .move:last-child { border-bottom: none; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  input, textarea { width: 100%; font: inherit; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0,0,0,.35); color: var(--fg); }
+  input:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(182,255,60,.15); }
+  textarea { min-height: 70px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  code { background: var(--chip); padding: 1px 6px; border-radius: 5px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  details { margin-top: 10px; } summary { cursor: pointer; color: var(--accent); }
+  ol.steps { padding-left: 20px; } ol.steps li { margin: 6px 0; }
+  .hero { text-align: center; padding: 56px 10px 14px; } .hero h1 { font-size: 46px; margin-bottom: 10px; }
+  .hero .logo { margin: 0 auto 18px; width: 72px; height: 72px; font-size: 38px; border-radius: 22px; }
+  .hero p { color: var(--muted); max-width: 520px; margin: 0 auto 24px; }
+  .spin { color: var(--muted); }
+
+  /* scoreboard */
+  .board { display: grid; grid-template-columns: auto 1fr auto; gap: 22px; align-items: center; padding: 22px 26px; position: relative; overflow: hidden;
+           background: linear-gradient(135deg, rgba(182,255,60,.10), rgba(25,230,160,.05) 50%, rgba(255,255,255,.03)); border-color: rgba(182,255,60,.28); }
+  .board::before { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.07) 50%, transparent 70%); background-size: 200% 100%; animation: sheen 6s linear infinite; pointer-events: none; }
+  .ring { position: relative; width: 132px; height: 132px; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring .bg { fill: none; stroke: rgba(255,255,255,.1); stroke-width: 11; }
+  .ring .fg { fill: none; stroke: url(#rg); stroke-width: 11; stroke-linecap: round; stroke-dasharray: 327; stroke-dashoffset: 327; transition: stroke-dashoffset 1.3s cubic-bezier(.2,.8,.2,1); filter: drop-shadow(0 0 7px rgba(182,255,60,.55)); }
+  .ring .mid { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+  .ring .big { font: 800 31px/1 var(--disp); letter-spacing: -0.03em; }
+  .ring .lab { font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-top: 3px; }
+  .score { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; text-align: center; }
+  .score .side .nm { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .score .side .pts { font: 800 46px/1.05 var(--disp); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+  .score .side.me .pts { color: var(--accent); text-shadow: 0 0 26px rgba(182,255,60,.4); }
+  .score .proj { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .score .vs { font: 800 12px var(--disp); color: var(--muted); letter-spacing: .15em; }
+  .badges { display: flex; flex-direction: column; gap: 8px; align-items: stretch; min-width: 128px; }
+  .badge { border: 1px solid var(--line); background: rgba(0,0,0,.25); border-radius: 12px; padding: 7px 12px; }
+  .badge .k { font-size: 10px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
+  .badge .v { font: 800 17px/1.2 var(--disp); }
+  .badge.gold .v { color: var(--gold); }
+  @media (max-width: 760px) { .board { grid-template-columns: 1fr; justify-items: center; } .badges { flex-direction: row; flex-wrap: wrap; justify-content: center; } .score .side .pts { font-size: 38px; } }
+  #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
+
+  /* chat */
+  .chat { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+  .msg { max-width: 88%; padding: 11px 15px; border-radius: 18px; white-space: pre-wrap; animation: rise .3s both; }
+  .msg.user { align-self: flex-end; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: var(--on-accent); font-weight: 600; border-bottom-right-radius: 6px; }
+  .msg.bot { align-self: flex-start; background: var(--panel); border: 1px solid var(--line); border-bottom-left-radius: 6px; }
+  .msg.err { align-self: flex-start; border: 1px solid var(--bad); color: var(--bad); }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .chips button { border-radius: 999px; font-size: 13px; padding: 6px 14px; }
+  .ask { display: flex; gap: 8px; position: sticky; bottom: 14px; padding: 8px; border-radius: 16px; background: rgba(10,16,14,.85); border: 1px solid var(--line); backdrop-filter: blur(12px); }
+  .ask input { flex: 1; }
+
+  /* charts */
+  .brow { display: grid; grid-template-columns: 150px 1fr 56px; gap: 12px; align-items: center; margin: 9px 0; font-size: 14px; }
+  .brow .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .track { background: var(--chip); border-radius: 8px; height: 14px; position: relative; overflow: hidden; }
+  .fill { height: 100%; border-radius: 8px; background: rgba(255,255,255,.28); transform-origin: left; animation: grow .9s cubic-bezier(.2,.8,.2,1) both; }
+  .fill.me { background: linear-gradient(90deg, var(--accent2), var(--accent)); box-shadow: 0 0 14px rgba(182,255,60,.5); }
+  @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  .duo { display: grid; grid-template-columns: 52px 38px 1fr 1fr 38px; gap: 8px; align-items: center; margin: 7px 0; font-size: 13px; }
+  .duo .t { height: 12px; background: var(--chip); border-radius: 6px; position: relative; display: flex; }
+  .duo .t.r { justify-content: flex-end; }
+  .duo .t i { display: block; height: 100%; border-radius: 6px; background: rgba(255,255,255,.3); animation: grow .9s cubic-bezier(.2,.8,.2,1) both; }
+  .duo .t.r i { transform-origin: right; }
+  .duo .t.me i { background: linear-gradient(270deg, var(--accent), var(--accent2)); box-shadow: 0 0 12px rgba(182,255,60,.45); }
+  .duo .v { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .duo .v.l { text-align: right; }
+  .wp { display: flex; height: 40px; border-radius: 12px; overflow: hidden; font-weight: 800; font-family: var(--disp); }
+  .wp div { display: flex; align-items: center; padding: 0 14px; white-space: nowrap; min-width: 0; }
+  .wp .a { background: linear-gradient(90deg, var(--accent2), var(--accent)); color: var(--on-accent); }
+  .wp .b { background: rgba(255,255,255,.14); color: var(--muted); justify-content: flex-end; }
+  .dot { position: absolute; top: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: rgba(255,255,255,.35); }
+  .dot.me { background: var(--accent); width: 16px; height: 16px; margin: -8px 0 0 -8px; box-shadow: 0 0 14px rgba(182,255,60,.8); }
+  .rng { background: var(--line); height: 4px; border-radius: 2px; position: relative; margin: 0 8px; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .legend b { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  svg.chart { width: 100%; height: auto; display: block; }
+  svg.chart text { fill: var(--muted); font-size: 11px; }
+  svg.chart .grid { stroke: var(--line); stroke-width: 1; }
+  svg.chart .ln { stroke-dasharray: 2000; stroke-dashoffset: 2000; animation: draw 1.6s ease forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .hl td { font-weight: 700; background: rgba(182,255,60,.09); color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><p class="spin">Loading…</p></div>
+<script>
+(function () {
+  'use strict';
+  const app = document.getElementById('app');
+  let S = null, tab = 'week', busy = false, showForm = false, formMsg = '', confirmReset = false;
+
+  function h(tag, attrs) {
+    const e = document.createElement(tag);
+    for (const k in (attrs || {})) {
+      const v = attrs[k];
+      if (k === 'class') e.className = v;
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) e.setAttribute(k, v);
+    }
+    for (let i = 2; i < arguments.length; i++) {
+      [arguments[i]].flat(Infinity).forEach(function (kid) {
+        if (kid == null || kid === false) return;
+        e.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+      });
+    }
+    return e;
+  }
+  const f1 = n => n == null ? '—' : Number(n).toFixed(1);
+  const sgn = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(1);
+
+  async function api(path, body) {
+    const opt = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-FD': '1' }, body: JSON.stringify(body) };
+    const r = await fetch(path, opt);
+    return r.json();
+  }
+
+  async function load() {
+    S = await api('/api/state');
+    render();
+    if (S.started && S.stale && !busy) refreshNow();
+  }
+  async function refreshNow() {
+    busy = true; render();
+    try { await api('/api/refresh', {}); } catch (e) { /* shown via state */ }
+    busy = false; await load();
+  }
+  setInterval(function () { fetch('/api/ping').catch(function () {}); }, 45000);
+
+  function injuryTag(p) {
+    const i = p.injury || 'ACTIVE';
+    if (i === 'ACTIVE') return null;
+    const bad = ['OUT', 'INJURY_RESERVE', 'SUSPENSION'].indexOf(i) >= 0;
+    return h('span', { class: 'tag ' + (bad ? 'bad' : 'warn') }, i.replace('_', ' ').toLowerCase());
+  }
+  function who(p) {
+    return h('span', null, h('span', { class: 'pos ' + String(p.pos).replace('/', '') }, p.pos), p.name, p.team ? h('span', { class: 'team' }, p.team) : null, injuryTag(p),
+      p.locked ? h('span', { class: 'tag lock' }, 'played') : null);
+  }
+  function table(head, rows) {
+    return h('div', { class: 'wide' }, h('table', null,
+      h('thead', null, h('tr', null, head.map(function (c) { return h('th', { class: c.num ? 'num' : '' }, c.t); }))),
+      h('tbody', null, rows)));
+  }
+  function empty(msg) { return h('p', { class: 'muted' }, msg); }
+
+  /* ---------- screens ---------- */
+  function welcome() {
+    return h('div', null,
+      h('div', { class: 'hero' },
+        h('div', { class: 'logo' }, '🏈'),
+        h('h1', null, 'Fantasy ', h('em', null, 'Data')),
+        h('p', null, 'Reads your ESPN fantasy team and the free agents, then tells you who to start, who to add or drop, and which trades make sense. It never makes a move for you.'),
+        h('div', { class: 'row', style: 'justify-content:center' },
+          h('button', { class: 'primary', onclick: function () { showForm = true; render(); } }, 'Connect my ESPN team'),
+          h('button', { onclick: async function () { await api('/api/demo', {}); load(); } }, 'Try it with demo data'))),
+      showForm ? setupForm() : null);
+  }
+
+  function setupForm() {
+    const league = h('input', { placeholder: 'e.g. 12345678', inputmode: 'numeric', value: (S.config && S.config.league_id) || '' });
+    const team = h('input', { placeholder: 'e.g. 4', inputmode: 'numeric', value: (S.config && S.config.team_id) || '' });
+    const s2 = h('textarea', { placeholder: 'espn_s2 cookie value', spellcheck: 'false' });
+    const swid = h('input', { placeholder: '{XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX}', spellcheck: 'false' });
+    const msg = h('p', { class: 'muted' }, formMsg);
+    const go = h('button', { class: 'primary' }, 'Connect');
+    go.addEventListener('click', async function () {
+      go.disabled = true; msg.textContent = 'Connecting to ESPN…'; msg.className = 'muted';
+      let r;
+      try { r = await api('/api/setup', { league_id: league.value, team_id: team.value, espn_s2: s2.value, swid: swid.value }); }
+      catch (e) { r = { ok: false, error: 'The app could not reach its own engine.' }; }
+      if (r.ok) { showForm = false; formMsg = ''; tab = 'week'; await load(); }
+      else { msg.textContent = r.error || 'That did not work.'; msg.style.color = 'var(--bad)'; go.disabled = false; }
+    });
+    return h('div', { class: 'card' },
+      h('h2', null, 'Connect your ESPN team'),
+      h('ol', { class: 'steps' },
+        h('li', null, 'In Chrome, open fantasy.espn.com/football, sign in, and open your team. The address ends like ', h('code', null, '?leagueId=12345678&teamId=4'), '. Those are your two numbers.'),
+        h('li', null, 'Press ⌥⌘I (Option-Command-I) to open Developer Tools. Click the Application tab (use the » menu if you do not see it), then Cookies, then https://fantasy.espn.com.'),
+        h('li', null, 'Find ', h('code', null, 'espn_s2'), ' and ', h('code', null, 'SWID'), '. Double-click each Value and copy it into the boxes below.')),
+      h('p', { class: 'muted' }, 'Your login is saved in your Mac’s Keychain and is only ever sent to ESPN. Treat these two values like a password.'),
+      h('details', null, h('summary', null, 'Using Safari instead?'),
+        h('p', { class: 'muted' }, 'Safari menu, then Settings, Advanced, tick “Show features for web developers”. Then Develop, Show Web Inspector, Storage, Cookies, fantasy.espn.com.')),
+      h('div', { class: 'two' }, h('div', null, h('label', null, 'League ID'), league), h('div', null, h('label', null, 'Team ID'), team)),
+      h('label', null, 'espn_s2'), s2, h('label', null, 'SWID'), swid,
+      h('div', { class: 'row', style: 'margin-top:14px' }, go, h('button', { onclick: function () { showForm = false; render(); } }, 'Cancel')),
+      msg);
+  }
+
+  function weekTab(R) {
+    const L = R.lineup, kids = [];
+    kids.push(h('p', { class: 'lede' }, L.swaps.length
+      ? 'You are leaving ' + f1(L.potential_gain) + ' projected points on the bench. ' + L.swaps.length + ' lineup move' + (L.swaps.length > 1 ? 's' : '') + ' below.'
+      : 'Your lineup is already the best one available by ESPN’s projections.'));
+    kids.push(h('div', { class: 'kpis' },
+      kpi('Locked in', f1(L.locked_points)), kpi('Projected total', f1(L.current_total)),
+      kpi('Best possible', f1(L.optimal_total)), kpi('Left on the bench', f1(L.potential_gain))));
+    kids.push(h('div', { class: 'card' }, h('h2', null, 'Your brief'),
+      h('ul', { class: 'plain' }, R.brief.map(function (t) { return h('li', null, t); }))));
+    if (L.warnings.length) kids.push(h('div', { class: 'card' }, h('h2', null, 'Injury watch'),
+      L.warnings.map(function (w) { return h('div', { class: 'move' }, h('span', null, w.name + ' (' + w.slot + ')'), h('span', { class: 'tag warn' }, w.injury.replace('_', ' ').toLowerCase())); })));
+    kids.push(h('div', { class: 'card' }, h('h2', null, 'Lineup moves'),
+      L.swaps.length ? L.swaps.map(function (s) {
+        return h('div', { class: 'move' },
+          h('span', null, 'Start ', who(s.start), ' over ', who(s.sit), h('span', { class: 'muted' }, ' at ' + s.slot)),
+          h('span', { class: 'gain' }, sgn(s.gain)));
+      }) : empty('No changes needed.')));
+    kids.push(h('div', { class: 'card' }, h('h2', null, 'Starters'),
+      table([{ t: 'Slot' }, { t: 'Player' }, { t: 'Proj. / final', num: 1 }],
+        L.starters.map(function (p) { return h('tr', null, h('td', null, p.slot), h('td', null, who(p)), h('td', { class: 'num' }, p.locked ? f1(p.actual) + ' final' : f1(p.proj))); }))));
+    kids.push(h('div', { class: 'card' }, h('h2', null, 'Bench'),
+      table([{ t: 'Player' }, { t: 'Proj. / final', num: 1 }],
+        L.bench.map(function (p) { return h('tr', null, h('td', null, who(p)), h('td', { class: 'num' }, p.locked ? f1(p.actual) + ' final' : f1(p.proj))); }))));
+    return kids;
+  }
+  function kpi(l, v) { return h('div', { class: 'card kpi' }, h('div', { class: 'l' }, l), h('div', { class: 'v', 'data-count': v }, v)); }
+
+  function pickupsTab(R) {
+    const kids = [];
+    kids.push(h('div', { class: 'card' }, h('h2', null, 'Add and drop ideas'),
+      R.pickups.length ? R.pickups.map(function (x) {
+        return h('div', { class: 'move' },
+          h('span', null, 'Add ', who(x.add), x.add.pct_owned != null ? h('span', { class: 'muted' }, ' ' + Math.round(x.add.pct_owned) + '% owned') : null,
+            ' · drop ', x.drop ? who(x.drop) : h('span', { class: 'muted' }, 'any bench player you do not need')),
+          h('span', { class: 'gain' }, sgn(x.gain) + ' pts'));
+      }) : empty('No free agent would improve your lineup this week.')));
+    kids.push(h('div', { class: 'card' }, h('h2', null, 'Drop candidates'),
+      R.drops.length ? R.drops.map(function (d) { return h('div', { class: 'move' }, who(d.player), h('span', { class: 'muted' }, d.why)); }) : empty('Nothing obvious to drop.')));
+    const pos = Object.keys(R.watchlist);
+    kids.push(h('div', { class: 'card' }, h('h2', null, 'Best available by position'),
+      table([{ t: 'Pos' }, { t: 'Player' }, { t: 'Proj.', num: 1 }],
+        pos.reduce(function (acc, k) { return acc.concat(R.watchlist[k].map(function (p) { return h('tr', null, h('td', null, k), h('td', null, who(p)), h('td', { class: 'num' }, f1(p.proj))); })); }, []))));
+    kids.push(h('p', { class: 'muted' }, 'Waiver priority and FAAB budget are not read, so check them before you claim anyone.'));
+    return kids;
+  }
+
+  function tradesTab(R) {
+    return [h('div', { class: 'card' }, h('h2', null, 'Trade ideas'),
+      R.trades.length ? R.trades.map(function (t) {
+        return h('div', { class: 'move' },
+          h('span', null, 'Offer ', who(t.give), ' to ', h('strong', null, t.team), ' for ', who(t.get)),
+          h('span', null, h('span', { class: 'gain' }, 'you ' + sgn(t.you_gain)), h('span', { class: 'muted' }, ' · them ' + sgn(t.they_gain))));
+      }) : empty('No one-for-one trade found that helps both lineups.')),
+      h('p', { class: 'muted' }, 'These are ideas only. They use ESPN projections blended with season averages, so they are estimates in points per week. Nothing is sent to anyone. Make any offer yourself in ESPN.')];
+  }
+
+  function settingsTab() {
+    const kids = [];
+    kids.push(h('div', { class: 'card' }, h('h2', null, 'Connection'),
+      S.configured ? h('p', null, 'Connected to league ' + S.config.league_id + ', team ' + S.config.team_id + '. Your ESPN login is stored in the macOS Keychain.')
+        : h('p', null, S.demo ? 'You are looking at demo data.' : 'Not connected.'),
+      h('div', { class: 'row' },
+        h('button', { class: 'primary', onclick: function () { showForm = true; render(); } }, S.configured ? 'Update login' : 'Connect my ESPN team'))));
+    if (showForm) kids.push(setupForm());
+    kids.push(h('div', { class: 'card' }, h('h2', null, 'Weekly refresh'),
+      S.scheduling_possible
+        ? h('p', null, S.schedule ? 'On. Refreshes Tuesday 10 AM, Thursday 12 PM and Sunday 9 AM, with a notification of your brief.' : 'Off. Connect ESPN first, or turn it on here.')
+        : h('p', { class: 'muted' }, 'Scheduling works on a Mac.'),
+      S.scheduling_possible && !S.schedule ? h('button', { onclick: async function () { await api('/api/schedule', {}); load(); } }, 'Turn on weekly refresh') : null));
+    if (S.ai) kids.push(h('div', { class: 'card' }, h('h2', null, 'Fantasy coach'),
+      h('p', { class: 'muted' }, 'Your Anthropic key is saved in the Keychain.'),
+      h('button', { onclick: async function () { await api('/api/ai_key', { key: '' }); load(); } }, 'Remove API key')));
+    kids.push(h('div', { class: 'card' }, h('h2', null, 'Start over'),
+      h('p', { class: 'muted' }, 'Forgets your league, your saved login and all data.'),
+      h('button', { class: 'danger', onclick: async function () {
+        if (!confirmReset) { confirmReset = true; render(); return; }
+        confirmReset = false; showForm = false; await api('/api/reset', {}); load();
+      } }, confirmReset ? 'Click again to forget everything' : 'Disconnect and forget')));
+    kids.push(h('div', { class: 'card' }, h('h2', null, 'How the advice works'),
+      h('p', { class: 'muted' }, 'Lineup: the best legal lineup from ESPN’s projections, with finished games counted at their real score and anyone OUT counted as zero (doubtful at half, questionable at 90%). Pickups: each free agent is tried on your roster and kept only if the lineup improves. Trades: one-for-one swaps that raise both lineups.')));
+    return kids;
+  }
+
+
+  const pct = n => Math.round(n * 100) + '%';
+  const ord = n => { const v = n % 100, x = (v >= 11 && v <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] || 'th'; return n + x; };
+  function noData(msg) { return h('div', { class: 'card' }, h('p', { class: 'muted', style: 'margin:0' }, msg)); }
+
+  function matchupTab(R) {
+    const M = R.matchup, H = R.history, kids = [];
+    if (M && M.win_pct == null) M.win_pct = Math.round(M.win_prob * 100);
+    if (!M) {
+      kids.push(noData('No head-to-head found for this week yet. It shows up after the next Refresh once ESPN has the schedule.'));
+    } else {
+      const wp = M.win_prob, w = Math.max(14, Math.min(86, wp * 100));
+      kids.push(h('div', { class: 'card' },
+        h('h2', null, 'Week ' + M.week + ': you vs ' + M.opponent),
+        h('p', { class: 'lede' }, M.final ? 'Final: ' + f1(M.you) + ' to ' + f1(M.them) + '.'
+          : 'Projected ' + f1(M.you) + ' to ' + f1(M.them) + '. Roughly a ' + M.win_pct + '% chance you win.'),
+        h('div', { class: 'wp', 'aria-label': 'Win probability' },
+          h('div', { class: 'a', style: 'width:' + w + '%' }, 'You ' + M.win_pct + '%'),
+          h('div', { class: 'b', style: 'width:' + (100 - w) + '%' }, (100 - M.win_pct) + '%')),
+        h('p', { class: 'sub', style: 'margin:8px 0 0' }, 'Rough estimate from projections, with an allowance for how unpredictable a week is. Your side assumes your best lineup.')));
+      const mx = Math.max.apply(null, M.by_slot.map(function (x) { return Math.max(x.you, x.them); }).concat([1]));
+      kids.push(h('div', { class: 'card' }, h('h2', null, 'Where the points come from'),
+        h('div', { class: 'legend' }, h('span', null, h('b', { style: 'background:var(--accent)' }), 'You'), h('span', null, h('b', { style: 'background:var(--muted)' }), M.opponent)),
+        M.by_slot.map(function (x) {
+          return h('div', { class: 'duo' }, h('span', null, x.slot), h('span', { class: 'v l' }, f1(x.you)),
+            h('div', { class: 't r me' }, h('i', { style: 'width:' + (x.you / mx * 100) + '%' })),
+            h('div', { class: 't' }, h('i', { style: 'width:' + (x.them / mx * 100) + '%' })),
+            h('span', { class: 'v' }, f1(x.them)));
+        })));
+    }
+    if (H) kids.push(h('div', { class: 'card' }, h('h2', null, 'Your season so far'), h('p', { class: 'lede' }, H.summary), lineChart(H.series),
+      h('p', { class: 'sub', style: 'margin:8px 0 0' }, 'Record ' + H.record[0] + '-' + H.record[1] + '. Against every team each week you would be ' + H.all_play[0] + '-' + H.all_play[1] + ', worth about ' + H.expected_wins + ' wins.' + (meta(R).sample_history ? ' (Sample history until ESPN is connected.)' : ''))));
+    return h('div', null, kids);
+  }
+  function meta(R) { return R.meta || {}; }
+
+  function lineChart(series) {
+    const box = h('div', null);
+    const draw = function () {
+      const W = Math.max(320, box.clientWidth || 640), Ht = 230, L = 36, Rr = 12, T = 12, B = 26;
+      const vals = series.reduce(function (a, p) { return a.concat([p.you, p.avg]); }, []);
+      let lo = Math.floor(Math.min.apply(null, vals) / 10) * 10, hi = Math.ceil(Math.max.apply(null, vals) / 10) * 10;
+      if (hi === lo) hi = lo + 10;
+      const x = i => L + (series.length === 1 ? (W - L - Rr) / 2 : i * (W - L - Rr) / (series.length - 1));
+      const y = v => T + (hi - v) / (hi - lo) * (Ht - T - B);
+      let g = '';
+      for (let v = lo; v <= hi; v += 10) g += '<line class="grid" x1="' + L + '" x2="' + (W - Rr) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + '</text>';
+      series.forEach(function (p, i) { g += '<text x="' + x(i) + '" y="' + (Ht - 8) + '" text-anchor="middle">' + p.week + '</text>'; });
+      const path = k => series.map(function (p, i) { return (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p[k]).toFixed(1); }).join('');
+      g += '<defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b6ff3c" stop-opacity=".35"/><stop offset="1" stop-color="#b6ff3c" stop-opacity="0"/></linearGradient></defs>';
+      g += '<path d="' + path('you') + 'L' + x(series.length - 1).toFixed(1) + ' ' + (Ht - B) + 'L' + x(0).toFixed(1) + ' ' + (Ht - B) + 'Z" fill="url(#ag)"/>';
+      g += '<path d="' + path('avg') + '" fill="none" style="stroke: var(--muted)" stroke-width="2" stroke-dasharray="5 4"/>';
+      g += '<path class="ln" d="' + path('you') + '" fill="none" style="stroke: var(--accent)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>';
+      series.forEach(function (p, i) {
+        const won = p.opp == null ? '' : (p.you > p.opp ? ' (won)' : ' (lost)');
+        g += '<circle cx="' + x(i) + '" cy="' + y(p.you) + '" r="5" style="fill: var(--bg); stroke: var(--accent)" stroke-width="2.5"><title>Week ' + p.week + ': you ' + p.you + ', league avg ' + p.avg + won + '</title></circle>';
+      });
+      box.innerHTML = '<div class="legend"><span><b style="background:var(--accent)"></b>Your score</span><span><b style="background:var(--muted)"></b>League average</span></div><svg class="chart" viewBox="0 0 ' + W + ' ' + Ht + '" role="img" aria-label="Weekly score versus league average">' + g + '</svg>';
+    };
+    if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(box);
+    setTimeout(draw, 0);
+    return box;
+  }
+
+  function leagueTab(R) {
+    const Lg = R.league, H = R.history, kids = [];
+    if (!Lg) return noData('League numbers are not available yet. Press Refresh.');
+    kids.push(h('div', { class: 'card' }, h('h2', null, 'League snapshot'),
+      h('ul', { class: 'plain' }, Lg.summary.map(function (t) { return h('li', null, t); }))));
+    const top = Math.max.apply(null, Lg.power.map(function (r) { return r.power; }).concat([1]));
+    kids.push(h('div', { class: 'card' }, h('h2', null, 'Power rankings'),
+      h('p', { class: 'sub', style: 'margin:-4px 0 8px' }, 'Best possible starting lineup for each team, from projections blended with season averages.'),
+      Lg.power.map(function (r) {
+        return h('div', { class: 'brow' }, h('span', { class: 'nm' }, r.rank + '. ' + r.name),
+          h('div', { class: 'track' }, h('div', { class: 'fill' + (r.mine ? ' me' : ''), style: 'width:' + (r.power / top * 100) + '%' })),
+          h('span', { class: 'num' }, f1(r.power)));
+      })));
+    if (Lg.positions.length) kids.push(h('div', { class: 'card' }, h('h2', null, 'Position strength'),
+      h('p', { class: 'sub', style: 'margin:-4px 0 8px' }, 'Blue dot is you. Orange is the league average. Grey are the best and worst teams.'),
+      Lg.positions.map(function (p) {
+        const span = Math.max(p.max - p.min, 0.1), at = v => ((v - p.min) / span * 100);
+        return h('div', { class: 'brow', style: 'grid-template-columns:60px 1fr 70px' }, h('span', null, p.pos),
+          h('div', { class: 'rng' },
+            h('span', { class: 'dot', style: 'left:0;opacity:.45' }), h('span', { class: 'dot', style: 'left:100%;opacity:.45' }),
+            h('span', { class: 'dot', style: 'left:' + at(p.avg) + '%;opacity:.8;background:var(--warn)', title: 'League average' }),
+            h('span', { class: 'dot me', style: 'left:' + at(p.you) + '%', title: 'You: ' + f1(p.you) })),
+          h('span', { class: 'num' }, ord(p.rank) + ' of ' + Lg.teams));
+      })));
+    if (H && H.standings) kids.push(h('div', { class: 'card' }, h('h2', null, 'Standings'),
+      table([{ t: 'Team' }, { t: 'W-L', num: 1 }, { t: 'Points for', num: 1 }],
+        H.standings.map(function (r) { return h('tr', { class: r.mine ? 'hl' : '' }, h('td', null, r.name), h('td', { class: 'num' }, r.w + '-' + r.l), h('td', { class: 'num' }, f1(r.pf))); }))));
+    return h('div', null, kids);
+  }
+
+  let chat = [], asking = false, keyMsg = '';
+  function bold(text) {
+    const out = [];
+    String(text).split(/\*\*(.+?)\*\*/g).forEach(function (part, i) { out.push(i % 2 ? h('strong', null, part) : part); });
+    return out;
+  }
+  async function sendAsk(q) {
+    q = (q || '').trim();
+    if (!q || asking) return;
+    chat.push({ role: 'user', content: q });
+    asking = true; render(); scrollChat();
+    let r;
+    try { r = await api('/api/chat', { messages: chat.filter(function (m) { return !m.err; }) }); }
+    catch (e) { r = { ok: false, error: 'The app’s engine did not answer. Close and reopen Fantasy Data.' }; }
+    chat.push(r.ok ? { role: 'assistant', content: r.reply } : { role: 'assistant', content: r.error || 'Something went wrong.', err: true });
+    asking = false; render(); scrollChat();
+  }
+  function scrollChat() { setTimeout(function () { window.scrollTo(0, document.body.scrollHeight); const i = document.getElementById('askbox'); if (i) i.focus(); }, 0); }
+
+  function askTab() {
+    if (!S.ai) {
+      const inp = h('input', { type: 'password', placeholder: 'sk-ant-…', autocomplete: 'off', spellcheck: 'false' });
+      const go = h('button', { class: 'primary' }, 'Save key');
+      go.addEventListener('click', async function () {
+        go.disabled = true;
+        const r = await api('/api/ai_key', { key: inp.value });
+        keyMsg = r.ok ? '' : (r.error || 'Could not save.');
+        await load();
+      });
+      return h('div', { class: 'card' }, h('h2', null, 'Meet your fantasy coach'),
+        h('p', null, 'Ask anything about your team in plain English and get an answer based on your roster, your opponent and the league. It runs on Claude, so it needs an Anthropic API key. That is separate from a Claude subscription and costs a few cents per chat.'),
+        h('ol', { class: 'steps' },
+          h('li', null, 'Go to console.anthropic.com and sign in. Add a few dollars of credit under Billing.'),
+          h('li', null, 'Open API Keys, click Create Key, and copy it.'),
+          h('li', null, 'Paste it below. It is stored in your Mac’s Keychain and only used to talk to Anthropic.')),
+        h('label', null, 'Anthropic API key'), inp,
+        keyMsg ? h('p', { class: 'banner err', style: 'margin-top:10px' }, keyMsg) : null,
+        h('div', { class: 'row', style: 'margin-top:12px' }, go));
+    }
+    const kids = [];
+    if (!chat.length) {
+      kids.push(h('div', { class: 'card' }, h('h2', null, 'Ask your coach'),
+        h('p', { class: 'muted', style: 'margin:0' }, 'It sees your lineup, bench, matchup, the league’s rosters and top free agents. Try one of these or type your own.')));
+      kids.push(h('div', { class: 'chips' }, [
+        'How do I improve my starting lineup this week?',
+        'Which trade would help my starters the most?',
+        'Am I going to win this week? What would raise my odds?',
+        'Who is my weakest starting spot and how do I fix it?'
+      ].map(function (q) { return h('button', { onclick: function () { sendAsk(q); } }, q); })));
+    } else {
+      kids.push(h('div', { class: 'chat' }, chat.map(function (m) {
+        return h('div', { class: 'msg ' + (m.err ? 'err' : m.role === 'user' ? 'user' : 'bot') }, bold(m.content));
+      }), asking ? h('div', { class: 'msg bot muted' }, 'Thinking…') : null));
+    }
+    const box = h('input', { id: 'askbox', placeholder: 'Ask about your team…', autocomplete: 'off' });
+    box.addEventListener('keydown', function (e) { if (e.key === 'Enter') sendAsk(box.value); });
+    kids.push(h('div', { class: 'ask' }, box,
+      h('button', { class: 'primary', onclick: function () { sendAsk(box.value); }, disabled: asking ? 'disabled' : null }, 'Ask'),
+      chat.length ? h('button', { onclick: function () { chat = []; render(); } }, 'Clear') : null));
+    return h('div', null, kids);
+  }
+
+  function ring(frac, big, lab) {
+    const id = 'rg';
+    const box = h('div', { class: 'ring' });
+    box.innerHTML = '<svg viewBox="0 0 120 120"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#19e6a0"/><stop offset="1" stop-color="#b6ff3c"/></linearGradient></defs><circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" cx="60" cy="60" r="52" data-frac="' + Math.max(0, Math.min(1, frac)) + '"/></svg><div class="mid"><div class="big"></div><div class="lab"></div></div>';
+    box.querySelector('.big').textContent = big; box.querySelector('.lab').textContent = lab;
+    return box;
+  }
+  function board(R) {
+    const M = R.matchup, H = R.history, Lg = R.league, L = R.lineup, m = R.meta || {};
+    if (M && M.win_pct == null) M.win_pct = Math.round(M.win_prob * 100);
+    const hasLive = M && M.live_you != null && M.live_them != null;
+    const bigYou = hasLive ? M.live_you : (M ? M.you : L.current_total);
+    const me = h('div', { class: 'side me' }, h('div', { class: 'nm' }, m.team_name || 'You'), h('div', { class: 'pts', 'data-count': f1(bigYou) }, f1(bigYou)),
+      h('div', { class: 'proj' }, (hasLive ? 'projected ' : 'projected total ') + f1(M ? M.you : L.current_total)));
+    const badges = [];
+    if (Lg) { const mine = Lg.power.filter(function (r) { return r.mine; })[0]; if (mine) badges.push(h('div', { class: 'badge gold' }, h('div', { class: 'k' }, 'Power rank'), h('div', { class: 'v' }, '#' + mine.rank + ' of ' + Lg.teams))); }
+    if (H) badges.push(h('div', { class: 'badge' }, h('div', { class: 'k' }, 'Record'), h('div', { class: 'v' }, H.record[0] + '-' + H.record[1])));
+    if (H) badges.push(h('div', { class: 'badge' }, h('div', { class: 'k' }, H.luck >= 1 ? 'Luck' : H.luck <= -1 ? 'Luck' : 'Luck'), h('div', { class: 'v' }, H.luck >= 1 ? 'Charmed 🍀' : H.luck <= -1 ? 'Cursed 💀' : 'Earned it')));
+    if (!badges.length) badges.push(h('div', { class: 'badge' }, h('div', { class: 'k' }, 'Week'), h('div', { class: 'v' }, m.week)));
+    if (M) return h('div', { class: 'card board' },
+      ring(M.final ? (M.you > M.them ? 1 : 0) : M.win_prob, M.final ? (M.you > M.them ? 'WON' : 'LOST') : M.win_pct + '%', M.final ? 'final' : 'win chance'),
+      h('div', { class: 'score' }, me, h('div', { class: 'vs' }, 'VS'),
+        h('div', { class: 'side' }, h('div', { class: 'nm' }, M.opponent), h('div', { class: 'pts', 'data-count': f1(hasLive ? M.live_them : M.them) }, f1(hasLive ? M.live_them : M.them)),
+          h('div', { class: 'proj' }, 'projected ' + f1(M.them)))),
+      h('div', { class: 'badges' }, badges));
+    const frac = L.optimal_total ? L.current_total / L.optimal_total : 1;
+    return h('div', { class: 'card board' }, ring(frac, Math.round(frac * 100) + '%', 'lineup power'),
+      h('div', { class: 'score', style: 'grid-template-columns:1fr' }, me), h('div', { class: 'badges' }, badges));
+  }
+
+  function animate() {
+    document.querySelectorAll('.ring .fg').forEach(function (c) {
+      requestAnimationFrame(function () { requestAnimationFrame(function () { c.style.strokeDashoffset = String(327 * (1 - Number(c.getAttribute('data-frac')))); }); });
+    });
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    document.querySelectorAll('[data-count]').forEach(function (el) {
+      const to = parseFloat(el.getAttribute('data-count'));
+      if (isNaN(to)) return;
+      const t0 = performance.now(), dur = 900;
+      (function step(t) {
+        const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+        el.textContent = (to * e).toFixed(1);
+        if (k < 1) requestAnimationFrame(step); else el.textContent = el.getAttribute('data-count');
+      })(t0);
+    });
+  }
+
+  function confetti() {
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const cv = h('canvas', { id: 'confetti' }); document.body.appendChild(cv);
+    cv.width = innerWidth; cv.height = innerHeight;
+    const g = cv.getContext('2d'), cols = ['#b6ff3c', '#19e6a0', '#ffc940', '#62b4ff', '#ff7a8a', '#ffffff'];
+    const ps = Array.from({ length: 140 }, function () { return { x: innerWidth / 2, y: innerHeight * 0.3, vx: (Math.random() - 0.5) * 16, vy: -Math.random() * 14 - 3, s: 5 + Math.random() * 6, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, c: cols[(Math.random() * cols.length) | 0] }; });
+    const t0 = performance.now();
+    (function frame(t) {
+      g.clearRect(0, 0, cv.width, cv.height);
+      ps.forEach(function (p) { p.vy += 0.35; p.x += p.vx; p.y += p.vy; p.vx *= 0.99; p.r += p.vr; g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); g.restore(); });
+      if (t - t0 < 2600) requestAnimationFrame(frame); else cv.remove();
+    })(t0);
+  }
+  let celebrated = false;
+
+  function dashboard() {
+    const R = S.result, meta = R && R.meta;
+    const kids = [];
+    kids.push(h('header', null,
+      h('div', { class: 'brand' },
+        h('button', { class: 'logo', title: 'Celebrate', onclick: confetti, 'aria-label': 'Celebrate' }, '🏈'),
+        h('div', null, h('h1', null, 'Fantasy ', h('em', null, 'Data')),
+          h('div', { class: 'sub' }, meta ? meta.team_name + ' · ' + meta.league_name + ' · Week ' + meta.week : ''))),
+      h('div', { class: 'row' },
+        h('span', { class: 'sub' }, h('span', { class: 'live' }), busy ? 'Refreshing…' : S.updated ? 'Updated ' + new Date(S.updated).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : ''),
+        h('button', { onclick: refreshNow, disabled: busy ? 'disabled' : null }, 'Refresh'))));
+    if (S.error) kids.push(h('div', { class: 'banner err' }, S.error));
+    if (meta && meta.source === 'demo') kids.push(h('div', { class: 'banner demo' }, 'Demo data. Everything here is made up so you can look around before connecting ESPN. Connect ESPN in Settings for the real thing.'));
+    const tabs = [['week', '📋 This week'], ['matchup', '⚔️ Matchup'], ['league', '🏆 League'], ['ask', '🤖 Ask coach'], ['pickups', '➕ Pickups'], ['trades', '🔁 Trades'], ['settings', '⚙️ Settings']];
+    kids.push(h('nav', null, tabs.map(function (t) {
+      return h('button', { class: tab === t[0] ? 'on' : '', onclick: function () { tab = t[0]; render(); } }, t[1]);
+    })));
+    const body = [];
+    if (R && (tab === 'week' || tab === 'matchup')) body.push(board(R));
+    if (tab === 'settings') body.push(settingsTab());
+    else if (tab === 'ask' && R) body.push(askTab());
+    else if (!R) body.push(empty(busy ? 'Loading your team…' : 'No data yet. Press Refresh.'));
+    else if (tab === 'week') body.push(weekTab(R));
+    else if (tab === 'matchup') body.push(matchupTab(R));
+    else if (tab === 'league') body.push(leagueTab(R));
+    else if (tab === 'pickups') body.push(pickupsTab(R));
+    else body.push(tradesTab(R));
+    kids.push(h('div', { class: 'tabpane' }, body));
+    return h('div', null, kids);
+  }
+
+  function render() {
+    app.replaceChildren(S && S.started ? dashboard() : (S ? welcome() : h('p', { class: 'spin' }, 'Loading…')));
+    animate();
+    const M = S && S.result && S.result.matchup;
+    if (!celebrated && M && !M.final && M.win_prob >= 0.6 && tab === 'week') { celebrated = true; setTimeout(confetti, 900); }
+  }
+
+  load().catch(function () { app.replaceChildren(h('p', { class: 'banner err' }, 'The app’s engine is not running. Close this window and open Fantasy Data again.')); });
+})();
+</script>
+</body>
+</html>

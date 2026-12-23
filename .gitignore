@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Build output (the release zip is attached to a GitHub Release, not committed)
+dist/
+build/
+*.zip
+
+# Local data and secrets: these live outside the repo, but never commit them
+secrets.json
+config.json
+latest.json
+*.log
+.env
+.env.*
+*.pem
+*.key
+
+# macOS and editors
+.DS_Store
+.AppleDouble
+.idea/
+.vscode/
+*.swp
+
+# Local Claude Code settings
+.claude/settings.local.json
